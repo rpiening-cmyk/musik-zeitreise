@@ -33,11 +33,13 @@ textarea{min-height:120px}
 .song{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #2a2350;font-size:14px}
 #print{display:none;overflow-x:auto}#pb{display:none;gap:8px;padding:10px;position:sticky;top:0;background:var(--bg);z-index:9}body.pv #pb{display:flex}body.pv #pb button{flex:1}body.pv>*:not(#print):not(#pb){display:none!important}body.pv #print{display:block;background:#fff;color:#000;padding:8px}
 @media print{body>*:not(#print){display:none!important}#print{display:block;background:#fff;color:#000}}
-@media print,screen{.pg{display:grid;grid-template-columns:95mm 95mm;grid-auto-rows:70mm;page-break-after:always;width:190mm}
+@media print,screen{.pg{display:grid;grid-template-columns:95mm 95mm;grid-auto-rows:68mm;page-break-after:always;break-after:page;width:190mm;height:272mm;margin:0 auto;background:#fff;overflow:hidden}.pg:last-child{page-break-after:auto;break-after:auto}
 .ct{border:.3mm dashed #888;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:system-ui,sans-serif;padding:3mm;overflow:hidden}
 .ct b{font-size:11pt;letter-spacing:.5mm}.ct .y{font-size:30pt;font-weight:800;margin:2mm 0}.ct small{font-size:8pt;color:#444}
 .ct img,.ct canvas{max-width:38mm;max-height:38mm}}
-@page{size:A4;margin:8mm}
+@page{size:A4 portrait;margin:10mm}
+@media screen{#print .pg{margin:0 auto 14px;box-shadow:0 0 0 1px #bbb}}
+@media print{html,body{background:#fff!important;margin:0}#print{padding:0!important}}
 </style></head><body>
 <nav><button data-v="play" class="on">Spielen</button><button data-v="adm">Karten</button><button data-v="set">Einstellungen</button></nav>
 <main>
