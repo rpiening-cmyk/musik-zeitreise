@@ -3,6 +3,7 @@
 <title>Musik-Zeitreise</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<script>window.jsQR||document.write('<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"><\/script>')</script>
 <style>
 :root{color-scheme:dark;--bg:#0e0b1a;--sf:#1b1630;--tx:#f3f0ff;--mu:#a59fc4;--ac:#ff3d8b;--ac2:#35e0c2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--tx);font:16px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
@@ -58,12 +59,12 @@ textarea{min-height:120px}
  <h2>Songs importieren</h2>
  <div class="card"><div class="mu">Eine Zeile pro Song: Titel;Interpret;Jahr;Audio-Link (optional)</div>
  <textarea id="imp" placeholder="Beispiel-Song;Beispiel-Künstler;1998;https://..."></textarea>
- <div class="row"><input type="file" id="file" accept=".csv,.txt"></div>
+ <div class="row"><input type="file" id="file"></div>
  <div class="row"><button class="s" id="add">Hinzufügen</button><button id="demo">Demo-Songs</button></div></div>
  <div class="row"><button class="p" id="prt">Druckansicht / PDF</button></div>
  <div class="mu">Beim Drucken „Als PDF speichern“ wählen. Vorderseiten und Rückseiten sind für beidseitigen Druck (kurze Kante... lange Kante wenden) angeordnet.</div>
  <h2>Songliste <span class="mu" id="cnt"></span></h2><div class="card" id="list"></div>
- <div class="row"><button id="clr">Alle Songs löschen</button></div>
+ <div class="row"><button id="clr">Alle Songs löschen</button></div><div class="mu" id="msg" style="margin-top:8px;font-weight:700"></div>
 </section>
 <section class="v" id="set">
  <h2>Einstellungen</h2>
@@ -91,7 +92,9 @@ function renderGame(){const p=S.players[S.cur];$("#who").textContent=p;const t=(
 $("#tl").innerHTML=t.length?t.map(s=>`<span class="chip">${s.y}</span>`).join(""):'<span class="mu">Noch keine Karten – die erste Karte ist die Startkarte.</span>'}
 function stopScan(){cancelAnimationFrame(raf);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$("#vid").style.display="";}
 async function startScan(){$("#scanmsg").textContent="";try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});const v=$("#vid");v.srcObject=stream;await v.play();tick()}catch(e){$("#scanmsg").textContent="Kamera nicht verfügbar – bitte Karten-ID unten eingeben (oder Seite im eigenen Tab öffnen)."}}
-function tick(){const v=$("#vid"),c=$("#cv");if(v.readyState===4){c.width=v.videoWidth;c.height=v.videoHeight;const x=c.getContext("2d");x.drawImage(v,0,0);const d=x.getImageData(0,0,c.width,c.height),r=window.jsQR&&jsQR(d.data,d.width,d.height);if(r&&/^MZ-\d{4}(\|.*)?$/.test(r.data)){stopScan();start(r.data);return}}raf=requestAnimationFrame(tick)}
+let bd=null,frames=0;try{if("BarcodeDetector"in window)bd=new BarcodeDetector({formats:["qr_code"]})}catch(e){}
+function hit(d){d=(d||"").trim();if(/^MZ-\d{4}(\|.*)?$/.test(d)){stopScan();start(d);return true}$("#scanmsg").textContent="QR-Code erkannt, aber kein Spielkarten-Code: "+d.slice(0,30);return false}
+async function tick(){const v=$("#vid"),c=$("#cv");if(!stream)return;frames++;if(v.readyState>=2&&v.videoWidth){try{if(bd){const r=await bd.detect(v);if(r.length&&hit(r[0].rawValue))return}else if(window.jsQR){const w=Math.min(640,v.videoWidth),h=Math.round(v.videoHeight*w/v.videoWidth);c.width=w;c.height=h;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(v,0,0,w,h);const d=x.getImageData(0,0,w,h),r=jsQR(d.data,w,h,{inversionAttempts:"attemptBoth"});if(r&&hit(r.data))return}else{$("#scanmsg").textContent="Scanner-Bibliothek nicht geladen – bitte Internetverbindung prüfen und Seite neu laden."}}catch(e){}if(frames%20==0&&!$("#scanmsg").textContent.startsWith("QR-Code erkannt"))$("#scanmsg").textContent="Suche QR-Code ... Karte ruhig halten, 15–25 cm Abstand."}raf=requestAnimationFrame(tick)}
 $("#scanbtn").onclick=startScan;
 $("#mgo").onclick=()=>{const m=$("#manual").value.trim().toUpperCase();$("#manual").value="";start(m)};
 function start(raw){const [id,tid,yr]=raw.split("|");let s=S.songs.find(x=>x.id==id);if(tid)s=Object.assign({},s||{},{id:id,uri:"spotify:track:"+tid,year:+yr||(s&&s.year)||0,title:s?s.title:"",artist:s?s.artist:""});if(!s){$("#scanmsg").textContent="Karte nicht gefunden: "+id;return}
@@ -112,7 +115,7 @@ function parse(t){let k=0;t.split(/\r?\n/).forEach(l=>{const p=l.split(/[;\t]/).
 $("#add").onclick=()=>{const k=parse($("#imp").value);$("#imp").value="";alert(k+" Songs hinzugefügt.")};
 $("#file").onchange=e=>{const f=e.target.files[0];if(f)f.text().then(t=>{$("#imp").value=t})};
 $("#demo").onclick=()=>parse("Bohemian Rhapsody;Queen;1975\nBillie Jean;Michael Jackson;1982\n99 Luftballons;Nena;1983\nSmells Like Teen Spirit;Nirvana;1991\nRolling in the Deep;Adele;2010\nGet Lucky;Daft Punk;2013");
-$("#clr").onclick=()=>{if(confirm("Alle Songs löschen?")){S.songs=[];S.n=1;save();renderList()}};
+let clrT;$("#clr").onclick=()=>{const b=$("#clr");if(b.dataset.arm){clearTimeout(clrT);delete b.dataset.arm;b.textContent="Alle Songs löschen";S.songs=[];S.n=1;S.tl={};save();renderList();$("#msg").textContent="Alle Songs gelöscht."}else{b.dataset.arm="1";b.textContent="Sicher? Nochmal tippen zum Löschen";clrT=setTimeout(()=>{delete b.dataset.arm;b.textContent="Alle Songs löschen"},4000)}};
 $("#sv").onclick=()=>{const p=$("#pl").value.split("\n").map(x=>x.trim()).filter(Boolean);S.players=p.length?p:["Spieler 1"];S.target=Math.max(1,parseInt($("#tg").value)||10);S.tl={};S.cur=0;save();renderGame();$("nav button").click()};
 $("#prt").onclick=()=>{if(!S.songs.length){alert("Bitte zuerst Songs hinzufügen.");return}
 const P=$("#print");P.innerHTML="";const ids=[],per=8;
@@ -143,7 +146,7 @@ $("#rep").onclick=()=>{if(C&&C.uri){ply=true;spPlay(C.uri);$("#pp").textContent=
 $("#rev").onclick=()=>{if(C&&C.uri)api("/me/player/pause"+dq(),"PUT");oldrev()};
 function csv(t){const R=[];let r=[],f="",q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==","){r.push(f);f=""}else if(c=="\n"||c=="\r"){if(c=="\r"&&t[i+1]=="\n")i++;r.push(f);f="";R.push(r);r=[]}else f+=c}if(f||r.length){r.push(f);R.push(r)}return R}
 function impEx(t){const R=csv(t),h=R[0],ix=n=>h.indexOf(n),u=ix("Track URI"),n=ix("Track Name"),a=ix("Artist Name(s)"),d=ix("Release Date");let k=0;R.slice(1).forEach(r=>{const y=parseInt((r[d]||"").slice(0,4));if(r[u]&&r[n]&&y>1800){S.songs.push({id:pid(S.n++),title:r[n],artist:(r[a]||"").split(";")[0],year:y,uri:r[u],url:""});k++}});save();renderList();return k}
-$("#file").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{t=t.replace(/^\uFEFF/,"");if(t.startsWith("Track URI")){alert(impEx(t)+" Songs importiert. Bitte die Jahre prüfen (Album-Jahr kann abweichen).")}else $("#imp").value=t})};
+$("#file").onchange=e=>{const inp=e.target,f=inp.files[0];if(!f)return;const m=$("#msg");m.textContent="Lese "+f.name+" ...";const rd=new FileReader();rd.onload=()=>{try{let x=String(rd.result).replace(/^\uFEFF/,"");if(x.startsWith("Track URI")){const n=impEx(x);m.textContent=n+" Songs importiert. Bitte die Jahre prüfen (Album-Jahr kann abweichen)."}else{$("#imp").value=x;m.textContent="Keine Exportify-Datei erkannt (erste Zeile muss mit Track URI beginnen). Inhalt steht im Textfeld; mit Hinzufügen wird Titel;Interpret;Jahr erwartet."}}catch(err){m.textContent="Fehler beim Import: "+err.message}inp.value=""};rd.onerror=()=>{m.textContent="Datei konnte nicht gelesen werden.";inp.value=""};rd.readAsText(f,"utf-8")};
 $("#list").addEventListener("change",e=>{if(e.target.classList.contains("yr")){S.songs[+e.target.dataset.i].year=parseInt(e.target.value)||0;save()}});
 renderGame();
 </script></body></html>
