@@ -2,6 +2,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Musik-Zeitreise</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>window.jspdf||document.write('<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"><\/script>')</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <script>window.jsQR||document.write('<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"><\/script>')</script>
 <style>
@@ -63,13 +65,14 @@ textarea{min-height:120px}
  <textarea id="imp" placeholder="Beispiel-Song;Beispiel-Künstler;1998;https://..."></textarea>
  <div class="row"><input type="file" id="file"></div>
  <div class="row"><button class="s" id="add">Hinzufügen</button><button id="demo">Demo-Songs</button></div></div>
- <div class="row"><button class="p" id="prt">Druckansicht / PDF</button></div>
+ <div class="row"><button class="p" id="pdfb">PDF herunterladen (A4)</button></div>
+ <div class="row"><button id="prt">Druckansicht (Browser)</button></div>
  <div class="mu">Beim Drucken „Als PDF speichern“ wählen. Vorderseiten und Rückseiten sind für beidseitigen Druck (kurze Kante... lange Kante wenden) angeordnet.</div>
  <h2>Songliste <span class="mu" id="cnt"></span></h2><div class="card" id="list"></div>
  <div class="row"><button id="clr">Alle Songs löschen</button></div><div class="mu" id="msg" style="margin-top:8px;font-weight:700"></div>
 </section>
 <section class="v" id="set">
- <h2>Einstellungen</h2><div class="mu">Seitenversion 10</div>
+ <h2>Einstellungen</h2><div class="mu">Seitenversion 11</div>
  <div class="card"><label class="mu">Spieler (ein Name pro Zeile)</label><textarea id="pl"></textarea>
  <label class="mu">Zielpunktzahl (Karten in der Zeitleiste)</label><input id="tg" type="number" min="1">
  <div class="row"><button class="s" id="sv">Neues Spiel starten</button></div></div>
@@ -99,7 +102,7 @@ function hit(d){d=(d||"").trim();if(/^MZ-\d{4}(\|.*)?$/.test(d)){stopScan();star
 async function tick(){const v=$("#vid"),c=$("#cv");if(!stream)return;frames++;if(v.readyState>=2&&v.videoWidth){try{if(bd){const r=await bd.detect(v);if(r.length&&hit(r[0].rawValue))return}else if(window.jsQR){const w=Math.min(640,v.videoWidth),h=Math.round(v.videoHeight*w/v.videoWidth);c.width=w;c.height=h;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(v,0,0,w,h);const d=x.getImageData(0,0,w,h),r=jsQR(d.data,w,h,{inversionAttempts:"attemptBoth"});if(r&&hit(r.data))return}else{$("#scanmsg").textContent="Scanner-Bibliothek nicht geladen – bitte Internetverbindung prüfen und Seite neu laden."}}catch(e){}if(frames%20==0&&!$("#scanmsg").textContent.startsWith("QR-Code erkannt"))$("#scanmsg").textContent="Suche QR-Code ... Karte ruhig halten, 15–25 cm Abstand."}raf=requestAnimationFrame(tick)}
 $("#scanbtn").onclick=startScan;
 $("#mgo").onclick=()=>{const m=$("#manual").value.trim().toUpperCase();$("#manual").value="";start(m)};
-function start(raw){raw=String(raw).trim();const [id0,tid0,yr]=raw.split("|");const id=(id0||"").trim().toUpperCase();const tid=(tid0||"").trim();let s=S.songs.find(x=>x.id==id);if(tid)s=Object.assign({},s||{},{id:id,uri:"spotify:track:"+tid,year:+yr||(s&&s.year)||0,title:s?s.title:"",artist:s?s.artist:""});if(!s){$("#scanmsg").textContent="Karte nicht gefunden. Gelesen: "+raw.slice(0,60)+" (Version 10)";return}
+function start(raw){raw=String(raw).trim();const [id0,tid0,yr]=raw.split("|");const id=(id0||"").trim().toUpperCase();const tid=(tid0||"").trim();let s=S.songs.find(x=>x.id==id);if(tid)s=Object.assign({},s||{},{id:id,uri:"spotify:track:"+tid,year:+yr||(s&&s.year)||0,title:s?s.title:"",artist:s?s.artist:""});if(!s){$("#scanmsg").textContent="Karte nicht gefunden. Gelesen: "+raw.slice(0,60)+" (Version 11)";return}
 C=s;$("#scanbox").style.display="none";show("#neutral",1);show("#sol",0);const a=$("#au");a.pause();
 if(s.uri){ply=true;spPlay(s.uri)}else if(s.url){a.src=s.url;a.play().catch(()=>{})}else{a.removeAttribute("src")}
 $("#neutral").classList.remove("paused");$("#pp").textContent="Pause"}
@@ -150,5 +153,18 @@ function csv(t){const R=[];let r=[],f="",q=false;for(let i=0;i<t.length;i++){con
 function impEx(t){const R=csv(t),h=R[0],ix=n=>h.indexOf(n),u=ix("Track URI"),n=ix("Track Name"),a=ix("Artist Name(s)"),d=ix("Release Date");let k=0;R.slice(1).forEach(r=>{const y=parseInt((r[d]||"").slice(0,4));if(r[u]&&r[n]&&y>1800){S.songs.push({id:pid(S.n++),title:r[n],artist:(r[a]||"").split(";")[0],year:y,uri:r[u],url:""});k++}});save();renderList();return k}
 $("#file").onchange=e=>{const inp=e.target,f=inp.files[0];if(!f)return;const m=$("#msg");m.textContent="Lese "+f.name+" ...";const rd=new FileReader();rd.onload=()=>{try{let x=String(rd.result).replace(/^\uFEFF/,"");if(x.startsWith("Track URI")){const n=impEx(x);m.textContent=n+" Songs importiert. Bitte die Jahre prüfen (Album-Jahr kann abweichen)."}else{$("#imp").value=x;m.textContent="Keine Exportify-Datei erkannt (erste Zeile muss mit Track URI beginnen). Inhalt steht im Textfeld; mit Hinzufügen wird Titel;Interpret;Jahr erwartet."}}catch(err){m.textContent="Fehler beim Import: "+err.message}inp.value=""};rd.onerror=()=>{m.textContent="Datei konnte nicht gelesen werden.";inp.value=""};rd.readAsText(f,"utf-8")};
 $("#list").addEventListener("change",e=>{if(e.target.classList.contains("yr")){S.songs[+e.target.dataset.i].year=parseInt(e.target.value)||0;save()}});
+
+function makePdf(){const m=$("#msg");if(!S.songs.length){m.textContent="Bitte zuerst Songs hinzufügen.";return}if(!window.jspdf){m.textContent="PDF-Bibliothek nicht geladen – Internetverbindung prüfen und Seite neu laden.";return}
+try{const {jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"a4",orientation:"portrait"}),X0=10,Y0=12.5,W=95,H=68,per=8,box=document.createElement("div");
+const slot=(i)=>({x:X0+(i%2)*W,y:Y0+Math.floor(i/2)*H}),ctr=(s,x,y,sz,st,c)=>{doc.setFont("helvetica",st);doc.setFontSize(sz);doc.setTextColor(c||0);doc.text(s,x,y,{align:"center"})};
+const frame=p=>{doc.setDrawColor(150);doc.setLineWidth(.2);doc.setLineDashPattern([1,1],0);doc.rect(p.x,p.y,W,H);doc.setLineDashPattern([],0)};
+for(let i=0;i<S.songs.length;i+=per){const ch=S.songs.slice(i,i+per);if(i>0)doc.addPage();
+ch.forEach((s,k)=>{const p=slot(k);frame(p);box.innerHTML="";new QRCode(box,{text:qr(s),width:400,height:400,correctLevel:QRCode.CorrectLevel.M});const cv=box.querySelector("canvas"),img=cv.toDataURL("image/png");
+ctr("MUSIK-ZEITREISE",p.x+W/2,p.y+9,11,"bold");ctr("SCAN & PLAY",p.x+W/2,p.y+14,8,"normal",80);doc.addImage(img,"PNG",p.x+W/2-19,p.y+17,38,38);ctr("KARTEN-ID: "+s.id.slice(3),p.x+W/2,p.y+61,8,"normal",80)});
+doc.addPage();
+ch.forEach((s,k)=>{const p=slot(Math.floor(k/2)*2+(1-k%2));frame(p);ctr(s.id,p.x+W/2,p.y+8,8,"normal",80);doc.setFont("helvetica","bold");doc.setFontSize(11);doc.setTextColor(0);const L=doc.splitTextToSize(String(s.title||""),W-10).slice(0,3);doc.text(L,p.x+W/2,p.y+17,{align:"center"});
+doc.setFont("helvetica","normal");doc.setFontSize(10);const A=doc.splitTextToSize(String(s.artist||""),W-10).slice(0,2);doc.text(A,p.x+W/2,p.y+17+L.length*5+2,{align:"center"});ctr(String(s.year),p.x+W/2,p.y+54,30,"bold");ctr("Nur zur Kontrolle nach dem Spielzug",p.x+W/2,p.y+63,8,"normal",80)})}
+doc.save("Musik-Zeitreise-Karten.pdf");m.textContent="PDF erstellt: "+Math.ceil(S.songs.length/per)+" Blatt vorne und hinten ("+S.songs.length+" Karten)."}catch(e){m.textContent="PDF-Fehler: "+e.message}}
+$("#pdfb").onclick=makePdf;
 renderGame();
 </script></body></html>
