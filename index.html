@@ -47,7 +47,7 @@ textarea{min-height:120px}
  <div class="row"><button class="p" id="scanbtn">QR-Code scannen</button></div>
  <div class="mu" id="scanmsg"></div>
  <div class="row"><input id="manual" placeholder="Karten-ID, z. B. MZ-0001"><button class="s" id="mgo" style="flex:0 0 90px">Los</button></div></div>
- <div id="neutral" class="v"><div class="big">Musik läuft ...</div><div class="mu">Hört genau hin!</div><div class="bars"><i></i><i></i><i></i><i></i><i></i></div>
+ <div id="neutral" class="v"><div class="big">Musik läuft ...</div><div class="mu">Hört genau hin!</div><div class="mu" id="nmsg" style="margin-top:10px"></div><div class="bars"><i></i><i></i><i></i><i></i><i></i></div>
  <div class="row"><button id="pp">Pause</button><button id="rep">Nochmal</button></div>
  <div class="row"><button class="p" id="rev">Karte umdrehen: Lösung</button></div></div>
  <div id="sol" class="v"><div class="card"><div class="mu" id="sid"></div><div class="big" id="st"></div><div id="sa"></div><div class="big" id="sy" style="color:var(--ac2)"></div></div>
@@ -136,7 +136,7 @@ async function tok(b){try{const r=await fetch("https://accounts.spotify.com/api/
 async function getTok(){if(S.at&&Date.now()<S.exp)return S.at;if(S.rt&&await tok({grant_type:"refresh_token",refresh_token:S.rt,client_id:S.cid}))return S.at;return null}
 async function api(p,m,b){const t=await getTok();if(!t){alert("Bitte unter Einstellungen mit Spotify verbinden.");return null}const r=await fetch("https://api.spotify.com/v1"+p,{method:m||"GET",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});if(r.status==204)return{};try{return await r.json()}catch(e){return{}}}
 const dq=()=>S.dev?"?device_id="+S.dev:"";
-async function spPlay(u){const r=await api("/me/player/play"+dq(),"PUT",{uris:[u],position_ms:0});if(r&&r.error)alert("Wiedergabe nicht möglich: "+(r.error.message||"")+"\nSpotify auf dem Gerät öffnen, kurz etwas abspielen und das Gerät unter Einstellungen wählen.")}
+async function spPlay(u,retry){const nm=$("#nmsg");if(nm)nm.textContent="";const r=await api("/me/player/play"+dq(),"PUT",{uris:[u],position_ms:0});if(r&&r.error&&!retry){const d=await api("/me/player/devices");const L=(d&&d.devices)||[];if(L.length){const p=L.find(x=>x.is_active)||L.find(x=>/smartphone/i.test(x.type))||L[0];S.dev=p.id;save();return spPlay(u,true)}}if(r&&r.error&&nm)nm.textContent="Keine Wiedergabe möglich: Spotify-App auf dem Gerät kurz öffnen und einen Song starten (nicht aus der App-Übersicht wegwischen). Dann Nochmal tippen."}
 async function devs(){const r=await api("/me/player/devices"),el=$("#dv");if(!r||!r.devices)return;el.innerHTML=r.devices.length?r.devices.map(d=>`<button data-d="${d.id}" class="${d.id==S.dev?"on":""}" style="margin:4px">${esc(d.name)}</button>`).join(""):'<span class="mu">Kein Gerät gefunden – Spotify öffnen und kurz etwas abspielen.</span>';el.querySelectorAll("button").forEach(b=>b.onclick=()=>{S.dev=b.dataset.d;save();devs()})}
 $("#sl").onclick=login;$("#dvb").onclick=devs;$("#ru").textContent=RU;$("#cid").value=S.cid||"";$("#sst").textContent=S.rt?"Verbunden.":"Nicht verbunden.";
 const q=new URLSearchParams(location.search);if(q.get("code")&&S.cid){tok({grant_type:"authorization_code",code:q.get("code"),redirect_uri:RU,client_id:S.cid,code_verifier:sessionStorage.getItem("pv")||""}).then(ok=>{history.replaceState({},"",RU);$("#sst").textContent=ok?"Verbunden.":"Anmeldung fehlgeschlagen."})}
