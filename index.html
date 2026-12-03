@@ -67,7 +67,7 @@ textarea{min-height:120px}
  <div class="row"><button id="clr">Alle Songs löschen</button></div><div class="mu" id="msg" style="margin-top:8px;font-weight:700"></div>
 </section>
 <section class="v" id="set">
- <h2>Einstellungen</h2>
+ <h2>Einstellungen</h2><div class="mu">Seitenversion 7</div>
  <div class="card"><label class="mu">Spieler (ein Name pro Zeile)</label><textarea id="pl"></textarea>
  <label class="mu">Zielpunktzahl (Karten in der Zeitleiste)</label><input id="tg" type="number" min="1">
  <div class="row"><button class="s" id="sv">Neues Spiel starten</button></div></div>
@@ -97,7 +97,7 @@ function hit(d){d=(d||"").trim();if(/^MZ-\d{4}(\|.*)?$/.test(d)){stopScan();star
 async function tick(){const v=$("#vid"),c=$("#cv");if(!stream)return;frames++;if(v.readyState>=2&&v.videoWidth){try{if(bd){const r=await bd.detect(v);if(r.length&&hit(r[0].rawValue))return}else if(window.jsQR){const w=Math.min(640,v.videoWidth),h=Math.round(v.videoHeight*w/v.videoWidth);c.width=w;c.height=h;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(v,0,0,w,h);const d=x.getImageData(0,0,w,h),r=jsQR(d.data,w,h,{inversionAttempts:"attemptBoth"});if(r&&hit(r.data))return}else{$("#scanmsg").textContent="Scanner-Bibliothek nicht geladen – bitte Internetverbindung prüfen und Seite neu laden."}}catch(e){}if(frames%20==0&&!$("#scanmsg").textContent.startsWith("QR-Code erkannt"))$("#scanmsg").textContent="Suche QR-Code ... Karte ruhig halten, 15–25 cm Abstand."}raf=requestAnimationFrame(tick)}
 $("#scanbtn").onclick=startScan;
 $("#mgo").onclick=()=>{const m=$("#manual").value.trim().toUpperCase();$("#manual").value="";start(m)};
-function start(raw){const [id,tid,yr]=raw.split("|");let s=S.songs.find(x=>x.id==id);if(tid)s=Object.assign({},s||{},{id:id,uri:"spotify:track:"+tid,year:+yr||(s&&s.year)||0,title:s?s.title:"",artist:s?s.artist:""});if(!s){$("#scanmsg").textContent="Karte nicht gefunden: "+id;return}
+function start(raw){raw=String(raw).trim();const [id0,tid0,yr]=raw.split("|");const id=(id0||"").trim().toUpperCase();const tid=(tid0||"").trim();let s=S.songs.find(x=>x.id==id);if(tid)s=Object.assign({},s||{},{id:id,uri:"spotify:track:"+tid,year:+yr||(s&&s.year)||0,title:s?s.title:"",artist:s?s.artist:""});if(!s){$("#scanmsg").textContent="Karte nicht gefunden. Gelesen: "+raw.slice(0,60)+" (Version 7)";return}
 C=s;$("#scanbox").style.display="none";show("#neutral",1);show("#sol",0);const a=$("#au");a.pause();
 if(s.uri){ply=true;spPlay(s.uri)}else if(s.url){a.src=s.url;a.play().catch(()=>{})}else{a.removeAttribute("src")}
 $("#neutral").classList.remove("paused");$("#pp").textContent="Pause"}
