@@ -91,16 +91,16 @@ function renderGame(){const p=S.players[S.cur];$("#who").textContent=p;const t=(
 $("#tl").innerHTML=t.length?t.map(s=>`<span class="chip">${s.y}</span>`).join(""):'<span class="mu">Noch keine Karten – die erste Karte ist die Startkarte.</span>'}
 function stopScan(){cancelAnimationFrame(raf);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$("#vid").style.display="";}
 async function startScan(){$("#scanmsg").textContent="";try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});const v=$("#vid");v.srcObject=stream;await v.play();tick()}catch(e){$("#scanmsg").textContent="Kamera nicht verfügbar – bitte Karten-ID unten eingeben (oder Seite im eigenen Tab öffnen)."}}
-function tick(){const v=$("#vid"),c=$("#cv");if(v.readyState===4){c.width=v.videoWidth;c.height=v.videoHeight;const x=c.getContext("2d");x.drawImage(v,0,0);const d=x.getImageData(0,0,c.width,c.height),r=window.jsQR&&jsQR(d.data,d.width,d.height);if(r&&/^MZ-\d{4}$/.test(r.data)){stopScan();start(r.data);return}}raf=requestAnimationFrame(tick)}
+function tick(){const v=$("#vid"),c=$("#cv");if(v.readyState===4){c.width=v.videoWidth;c.height=v.videoHeight;const x=c.getContext("2d");x.drawImage(v,0,0);const d=x.getImageData(0,0,c.width,c.height),r=window.jsQR&&jsQR(d.data,d.width,d.height);if(r&&/^MZ-\d{4}(\|.*)?$/.test(r.data)){stopScan();start(r.data);return}}raf=requestAnimationFrame(tick)}
 $("#scanbtn").onclick=startScan;
 $("#mgo").onclick=()=>{const m=$("#manual").value.trim().toUpperCase();$("#manual").value="";start(m)};
-function start(id){const s=S.songs.find(x=>x.id==id);if(!s){$("#scanmsg").textContent="Karte nicht gefunden: "+id;return}
+function start(raw){const [id,tid,yr]=raw.split("|");let s=S.songs.find(x=>x.id==id);if(tid)s=Object.assign({},s||{},{id:id,uri:"spotify:track:"+tid,year:+yr||(s&&s.year)||0,title:s?s.title:"",artist:s?s.artist:""});if(!s){$("#scanmsg").textContent="Karte nicht gefunden: "+id;return}
 C=s;$("#scanbox").style.display="none";show("#neutral",1);show("#sol",0);const a=$("#au");a.pause();
 if(s.uri){ply=true;spPlay(s.uri)}else if(s.url){a.src=s.url;a.play().catch(()=>{})}else{a.removeAttribute("src")}
 $("#neutral").classList.remove("paused");$("#pp").textContent="Pause"}
 $("#pp").onclick=()=>{const a=$("#au");if(!a.src)return;if(a.paused){a.play();$("#pp").textContent="Pause";$("#neutral").classList.remove("paused")}else{a.pause();$("#pp").textContent="Weiter";$("#neutral").classList.add("paused")}};
 $("#rep").onclick=()=>{const a=$("#au");if(a.src){a.currentTime=0;a.play();$("#pp").textContent="Pause";$("#neutral").classList.remove("paused")}};
-$("#rev").onclick=()=>{$("#au").pause();show("#neutral",0);show("#sol",1);$("#sid").textContent="Karte "+C.id;$("#st").textContent=C.title;$("#sa").textContent=C.artist;$("#sy").textContent=C.year;
+$("#rev").onclick=()=>{$("#au").pause();show("#neutral",0);show("#sol",1);$("#sid").textContent="Karte "+C.id;$("#st").textContent=C.title||"Titel und Interpret: siehe Kartenrückseite";$("#sa").textContent=C.artist||"";$("#sy").textContent=C.year||"";
 const p=S.players[S.cur],first=!(S.tl[p]||[]).length;$("#judge").style.display=first?"none":"flex";show("#nx",first);if(first)add(true)};
 function add(auto){const p=S.players[S.cur];(S.tl[p]=S.tl[p]||[]).push({y:C.year,id:C.id});save()}
 $("#ok").onclick=()=>{add();finish(true)};$("#no").onclick=()=>finish(false);$("#nx").onclick=()=>finish(true);
@@ -117,7 +117,7 @@ $("#sv").onclick=()=>{const p=$("#pl").value.split("\n").map(x=>x.trim()).filter
 $("#prt").onclick=()=>{if(!S.songs.length){alert("Bitte zuerst Songs hinzufügen.");return}
 const P=$("#print");P.innerHTML="";const ids=[],per=8;
 for(let i=0;i<S.songs.length;i+=per){const ch=S.songs.slice(i,i+per);
-let f=document.createElement("div");f.className="pg";ch.forEach(s=>{const d=document.createElement("div");d.className="ct";d.innerHTML=`<b>MUSIK-ZEITREISE</b><small>SCAN &amp; PLAY</small><div class="q" data-id="${s.id}"></div><small>KARTEN-ID: ${s.id.slice(3)}</small>`;f.appendChild(d)});P.appendChild(f);
+let f=document.createElement("div");f.className="pg";ch.forEach(s=>{const d=document.createElement("div");d.className="ct";d.innerHTML=`<b>MUSIK-ZEITREISE</b><small>SCAN &amp; PLAY</small><div class="q" data-id="${qr(s)}"></div><small>KARTEN-ID: ${s.id.slice(3)}</small>`;f.appendChild(d)});P.appendChild(f);
 let b=document.createElement("div");b.className="pg";const bk=ch.slice();for(let j=0;j<bk.length;j+=2){if(bk[j+1])[bk[j],bk[j+1]]=[bk[j+1],bk[j]]}
 bk.forEach(s=>{const d=document.createElement("div");d.className="ct";d.innerHTML=`<small>${s.id}</small><b>${esc(s.title)}</b><div>${esc(s.artist)}</div><div class="y">${s.year}</div><small>Nur zur Kontrolle nach dem Spielzug</small>`;b.appendChild(d)});P.appendChild(b)}
 P.querySelectorAll(".q").forEach(q=>new QRCode(q,{text:q.dataset.id,width:150,height:150,correctLevel:QRCode.CorrectLevel.M}));
@@ -125,6 +125,7 @@ document.body.classList.add("pv");scrollTo(0,0)};
 $("#pback").onclick=()=>document.body.classList.remove("pv");
 $("#pdo").onclick=()=>{try{window.print()}catch(e){alert("Drucken ist in dieser Ansicht blockiert.")}};
 
+const qr=s=>s.uri?s.id+"|"+s.uri.replace("spotify:track:","")+"|"+s.year:s.id;
 const RU=location.origin+location.pathname,SC="user-modify-playback-state user-read-playback-state";let ply=true;
 const rnd=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return btoa(String.fromCharCode(...a)).replace(/[+/=]/g,"").slice(0,n)};
 async function login(){const cid=$("#cid").value.trim();if(!cid){alert("Bitte zuerst die Client-ID eintragen.");return}S.cid=cid;save();const v=rnd(64);sessionStorage.setItem("pv",v);const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v));const ch=btoa(String.fromCharCode(...new Uint8Array(h))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=/g,"");location.href="https://accounts.spotify.com/authorize?"+new URLSearchParams({client_id:cid,response_type:"code",redirect_uri:RU,scope:SC,code_challenge_method:"S256",code_challenge:ch})}
